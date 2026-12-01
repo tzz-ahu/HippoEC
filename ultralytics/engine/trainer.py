@@ -235,8 +235,8 @@ class BaseTrainer:
             try:
                 LOGGER.info(f"{colorstr('DDP:')} debug command {' '.join(cmd)}")
                 subprocess.run(cmd, check=True)
-            except Exception as e:
-                raise e
+            except Exception:
+                raise
             finally:
                 ddp_cleanup(self, str(file))
 
@@ -301,13 +301,14 @@ class BaseTrainer:
         batch_size = 1
         input_shape = (batch_size, 3, 640, 640)
         from calflops import calculate_flops
-        flops, macs, params = calculate_flops(
-                 model=self.model,              # 你的PyTorch模型
-                 input_shape=input_shape,  # 输入形状
-                 output_as_string=True,    # 以字符串形式返回（如"1.23 GFLOPS"）
-                 output_precision=4,
-                 print_detailed=False        # 自动打印每一层的FLOPs详情，用于调试
-          )
+
+        flops, _macs, params = calculate_flops(
+            model=self.model,  # 你的PyTorch模型
+            input_shape=input_shape,  # 输入形状
+            output_as_string=True,  # 以字符串形式返回（如"1.23 GFLOPS"）
+            output_precision=4,
+            print_detailed=False,  # 自动打印每一层的FLOPs详情，用于调试
+        )
 
         print(f"Total FLOPs: {flops}, Params: {params}")
 
@@ -526,10 +527,9 @@ class BaseTrainer:
 
             # Validation
             final_epoch = epoch + 1 >= self.epochs
-            if self.args.val or final_epoch or self.stopper.possible_stop or self.stop:
-                if epoch%3==0:
-                  self._clear_memory(threshold=0.5)  # prevent VRAM spike
-                  self.metrics, self.fitness = self.validate()
+            if (self.args.val or final_epoch or self.stopper.possible_stop or self.stop) and epoch % 3 == 0:
+                self._clear_memory(threshold=0.5)  # prevent VRAM spike
+                self.metrics, self.fitness = self.validate()
 
             # NaN recovery
             if self._handle_nan_recovery(epoch):
@@ -651,7 +651,7 @@ class BaseTrainer:
                 "optimizer": convert_optimizer_state_dict_to_fp16(deepcopy(self.optimizer.state_dict())),
                 "scaler": self.scaler.state_dict(),
                 "train_args": vars(self.args),  # save as dict
-                "train_metrics": {**self.metrics, **{"fitness": self.fitness}},
+                "train_metrics": {**self.metrics, "fitness": self.fitness},
                 "train_results": self.read_results_csv(),
                 "date": datetime.now().isoformat(),
                 "version": __version__,
@@ -796,7 +796,6 @@ class BaseTrainer:
 
     def build_targets(self, preds, targets):
         """Build target tensors for training YOLO model."""
-        pass
 
     def progress_string(self):
         """Return a string describing training progress."""
@@ -805,11 +804,9 @@ class BaseTrainer:
     # TODO: may need to put these following functions into callback
     def plot_training_samples(self, batch, ni):
         """Plot training samples during YOLO training."""
-        pass
 
     def plot_training_labels(self):
         """Plot training labels for YOLO model."""
-        pass
 
     def save_metrics(self, metrics):
         """Save training metrics to a CSV file."""
@@ -1016,11 +1013,11 @@ class BaseTrainer:
         optimizers = {"Adam", "Adamax", "AdamW", "NAdam", "RAdam", "RMSProp", "SGD", "MuSGD", "auto"}
         name = {x.lower(): x for x in optimizers}.get(name.lower())
         if name in {"Adam", "Adamax", "AdamW", "NAdam", "RAdam"}:
-            optim_args = dict(lr=lr, betas=(momentum, 0.999), weight_decay=0.0)
+            optim_args = {"lr": lr, "betas": (momentum, 0.999), "weight_decay": 0.0}
         elif name == "RMSProp":
-            optim_args = dict(lr=lr, momentum=momentum)
+            optim_args = {"lr": lr, "momentum": momentum}
         elif name == "SGD" or name == "MuSGD":
-            optim_args = dict(lr=lr, momentum=momentum, nesterov=True)
+            optim_args = {"lr": lr, "momentum": momentum, "nesterov": True}
         else:
             raise NotImplementedError(
                 f"Optimizer '{name}' not found in list of available optimizers {optimizers}. "
