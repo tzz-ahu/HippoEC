@@ -12,9 +12,9 @@ scales: # model compound scaling constants, i.e. 'model=rtdetr-resnet50.yaml' wi
 
 backbone:
   # [from, repeats, module, args]
-  - [-1, 1, Silence, []]  # 0-P1/2
-  - [0, 1, SilenceChannel, [0,3]]  #RGB
-  - [0, 1, SilenceChannel, [3,6]]  #Thermal
+  - [-1, 1, Silence, []] # 0-P1/2
+  - [0, 1, SilenceChannel, [0, 3]] #RGB
+  - [0, 1, SilenceChannel, [3, 6]] #Thermal
 
   - [1, 1, ResNetLayer, [3, 64, 1, True, 1]] # 0
   - [-1, 1, ResNetLayer, [64, 64, 1, False, 3]] # 1
