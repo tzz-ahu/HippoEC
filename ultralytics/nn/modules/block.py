@@ -4,8 +4,8 @@
 from __future__ import annotations
 
 import torch
-import torch.nn as nn
 import torch.nn.functional as F
+from torch import nn
 
 from ultralytics.utils.torch_utils import fuse_conv_and_bn
 
@@ -28,6 +28,7 @@ __all__ = (
     "AConv",
     "ADown",
     "Attention",
+    "AttnResBottleneck",
     "BNContrastiveHead",
     "Bottleneck",
     "BottleneckCSP",
@@ -36,6 +37,7 @@ __all__ = (
     "C2fCIB",
     "C2fPSA",
     "C3Ghost",
+    "C3WithAttnRes",
     "C3k2",
     "C3x",
     "CBFuse",
@@ -52,19 +54,23 @@ __all__ = (
     "ResNetLayer",
     "SCDown",
     "TorchVision",
-    "C3WithAttnRes",
-    "AttnResBottleneck"
 )
 
+
 class AttnResBottleneck(nn.Module):
-    """
-    Bottleneck with cross-layer attention aggregation (Kimi AttnRes style).
-    Each block can query previous blocks' outputs to adaptively fuse information.
+    """Bottleneck with cross-layer attention aggregation (Kimi AttnRes style). Each block can query previous blocks'
+    outputs to adaptively fuse information.
     """
 
     def __init__(
-        self, c1: int, c2: int, shortcut: bool = True, g: int = 1,
-        k: tuple[int, int] = (3, 3), e: float = 0.5, layer_id: int = 0
+        self,
+        c1: int,
+        c2: int,
+        shortcut: bool = True,
+        g: int = 1,
+        k: tuple[int, int] = (3, 3),
+        e: float = 0.5,
+        layer_id: int = 0,
     ):
         super().__init__()
         c_ = int(c2 * e)
@@ -82,13 +88,13 @@ class AttnResBottleneck(nn.Module):
             # Temperature for attention scaling
             self.temp = nn.Parameter(torch.ones(1) * 0.1)
 
-    def forward(self, x: torch.Tensor, history: list = None) -> tuple[torch.Tensor, list]:
-        """
-        Forward pass.
+    def forward(self, x: torch.Tensor, history: list | None = None) -> tuple[torch.Tensor, list]:
+        """Forward pass.
 
         Args:
             x: input tensor (B, C, H, W)
             history: list of previous block outputs (each tensor shape same as x)
+
         Returns:
             output: fused tensor
             updated_history: history list with this block's output appended
@@ -113,7 +119,7 @@ class AttnResBottleneck(nn.Module):
 
                 # Compute attention scores: (L, B, H, W)
                 # Using spatial-wise similarity (dot product)
-                scores = torch.einsum('bchw,l bchw->l b h w', query, hist_keys) / (C ** 0.5)
+                scores = torch.einsum("bchw,l bchw->l b h w", query, hist_keys) / (C**0.5)
                 # Apply temperature scaling
                 scores = scores / self.temp.abs()  # temperature > 0
                 attn_weights = F.softmax(scores, dim=0)  # (L, B, H, W)
@@ -134,12 +140,12 @@ class AttnResBottleneck(nn.Module):
             history.append(output)
         return output, history
 
+
 class C3WithAttnRes(nn.Module):
     """CSP Bottleneck with cross-layer attention (AttnRes) between its internal blocks."""
 
     def __init__(
-        self, c1: int, c2: int, n: int = 1, shortcut: bool = True,
-        g: int = 1, e: float = 0.5, attn_res: bool = True
+        self, c1: int, c2: int, n: int = 1, shortcut: bool = True, g: int = 1, e: float = 0.5, attn_res: bool = True
     ):
         """
         Args:
@@ -149,7 +155,7 @@ class C3WithAttnRes(nn.Module):
             shortcut: whether to use shortcut inside each Bottleneck
             g: groups for convolutions
             e: expansion ratio
-            attn_res: if True, enable cross-layer attention among the n blocks
+            attn_res: if True, enable cross-layer attention among the n blocks.
         """
         super().__init__()
         c_ = int(c2 * e)  # hidden channels
@@ -162,25 +168,21 @@ class C3WithAttnRes(nn.Module):
         # Build the list of Bottleneck blocks
         if attn_res:
             # Use the AttnRes version that can see history
-            self.m = nn.ModuleList([
-                AttnResBottleneck(c_, c_, shortcut, g, k=((1, 1), (3, 3)), e=1.0, layer_id=i)
-                for i in range(n)
-            ])
+            self.m = nn.ModuleList(
+                [AttnResBottleneck(c_, c_, shortcut, g, k=((1, 1), (3, 3)), e=1.0, layer_id=i) for i in range(n)]
+            )
         else:
             # Fallback to standard Bottleneck (no cross-layer attention)
-            self.m = nn.Sequential(*[
-                Bottleneck(c_, c_, shortcut, g, k=((1, 1), (3, 3)), e=1.0)
-                for _ in range(n)
-            ])
+            self.m = nn.Sequential(*[Bottleneck(c_, c_, shortcut, g, k=((1, 1), (3, 3)), e=1.0) for _ in range(n)])
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """Forward pass with optional cross-layer attention."""
         # Two branches: left branch goes through the bottleneck blocks
-        x1 = self.cv1(x)   # shape: (B, c_, H, W)
-        x2 = self.cv2(x)   # shape: (B, c_, H, W)
+        x1 = self.cv1(x)  # shape: (B, c_, H, W)
+        x2 = self.cv2(x)  # shape: (B, c_, H, W)
         if self.attn_res:
             # Sequential processing with history sharing
-            history = []   # will hold outputs of previous blocks
+            history = []  # will hold outputs of previous blocks
             cur = x1
             for block in self.m:
                 cur, history = block(cur, history)
@@ -192,6 +194,7 @@ class C3WithAttnRes(nn.Module):
         # Concatenate left branch output with right branch (x2)
         out = torch.cat((out_left, x2), dim=1)
         return self.cv3(out)
+
 
 class DFL(nn.Module):
     """Integral module of Distribution Focal Loss (DFL).
