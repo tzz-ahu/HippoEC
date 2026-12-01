@@ -320,17 +320,17 @@ class BasePredictor:
                 self.batch = batch
                 self.run_callbacks("on_predict_batch_start")
                 paths, im0s, s = self.batch
-                
-                im_depth   = [cv2.imread(p.replace("RGB", "Depth").replace("jpg", "png")) for p in paths]
-                im_thermal = [cv2.imread(p.replace("RGB", "T"))  for p in paths]
+
+                im_depth = [cv2.imread(p.replace("RGB", "Depth").replace("jpg", "png")) for p in paths]
+                im_thermal = [cv2.imread(p.replace("RGB", "T")) for p in paths]
 
                 # Preprocess
                 with profilers[0]:
                     im = self.preprocess(im0s)
                     im_depth = self.preprocess(im_depth)
                     im_thermal = self.preprocess(im_thermal)
-                    
-                    im = torch.cat([im,im_thermal,im_depth,im],1)
+
+                    im = torch.cat([im, im_thermal, im_depth, im], 1)
 
                 # Inference
                 with profilers[1]:
@@ -450,8 +450,8 @@ class BasePredictor:
                 line_width=self.args.line_width,
                 boxes=self.args.show_boxes,
                 conf=self.args.show_conf,
-                #labels=self.args.show_labels,
-                labels = False,
+                # labels=self.args.show_labels,
+                labels=False,
                 im_gpu=None if self.args.retina_masks else im[i],
             )
 
