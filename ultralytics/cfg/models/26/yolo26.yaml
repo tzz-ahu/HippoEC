@@ -1,4 +1,4 @@
-# Ultralytics í ½íº€ AGPL-3.0 License - https://ultralytics.com/license
+# Ultralytics ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ AGPL-3.0 License - https://ultralytics.com/license
 
 # Ultralytics YOLO26 object detection model with P3/8 - P5/32 outputs
 # Model docs: https://docs.ultralytics.com/models/yolo26
@@ -19,12 +19,12 @@ scales: # model compound scaling constants, i.e. 'model=yolo26n.yaml' will call 
 # YOLO26n backbone
 backbone:
   # [from, repeats, module, args]
-  - [-1, 1, Silence, []]  # 0-P1/2
-  - [0, 1, SilenceChannel, [0,3]]  #RGB
-  - [0, 1, SilenceChannel, [3,6]]  #Thermal
-  - [0, 1, SilenceChannel, [6,9]]  #Depth
-  - [0, 1, SilenceChannel, [9,12]]  #Temporal
-  
+  - [-1, 1, Silence, []] # 0-P1/2
+  - [0, 1, SilenceChannel, [0, 3]] #RGB
+  - [0, 1, SilenceChannel, [3, 6]] #Thermal
+  - [0, 1, SilenceChannel, [6, 9]] #Depth
+  - [0, 1, SilenceChannel, [9, 12]] #Temporal
+
   - [1, 1, Conv, [64, 3, 2]] # 0-P1/2
   - [-1, 1, Conv, [128, 3, 2]] # 1-P2/4
   - [-1, 2, C3k2, [256, False, 0.25]]
