@@ -10,7 +10,7 @@ from copy import deepcopy
 from multiprocessing.pool import ThreadPool
 from pathlib import Path
 from typing import Any
-import torch
+
 import cv2
 import numpy as np
 from torch.utils.data import Dataset
@@ -18,7 +18,6 @@ from torch.utils.data import Dataset
 from ultralytics.data.utils import FORMATS_HELP_MSG, HELP_URL, IMG_FORMATS, check_file_speeds
 from ultralytics.utils import DEFAULT_CFG, LOCAL_RANK, LOGGER, NUM_THREADS, TQDM
 from ultralytics.utils.patches import imread
-import matplotlib
 
 
 class BaseDataset(Dataset):
@@ -147,7 +146,6 @@ class BaseDataset(Dataset):
 
         # Transforms
         self.transforms = self.build_transforms(hyp=hyp)
-        
 
     def get_img_files(self, img_path: str | list[str]) -> list[str]:
         """Read image files from the specified path.
@@ -208,43 +206,41 @@ class BaseDataset(Dataset):
                     self.labels[i]["keypoints"] = keypoints[j]
             if self.single_cls:
                 self.labels[i]["cls"][:, 0] = 0
-    
-    def sigmoid_turbo_enhancement(self,rgb_image):
-    
+
+    def sigmoid_turbo_enhancement(self, rgb_image):
+
         gray = cv2.cvtColor(rgb_image, cv2.COLOR_BGR2GRAY)
-    
+
         img_norm = gray.astype(np.float32) / 255.0
         enhanced = 1.0 / (1.0 + np.exp(-10.0 * (img_norm - 0.5)))
         enhanced = (enhanced * 255).astype(np.uint8)
-   
+
         color_enhanced = cv2.applyColorMap(enhanced, cv2.COLORMAP_TURBO)
         return color_enhanced
-    
+
     def load_and_preprocess_image(self, file_path):
-        prev_path_rgb,_ = self.get_adjacent_frames(file_path)
+        prev_path_rgb, _ = self.get_adjacent_frames(file_path)
 
         im_visible = imread(file_path)  # BGR
         im_infrared = imread(file_path.replace("RGB", "T"))
 
-        im_depth = imread(file_path.replace("RGB", "Depth").replace("jpg","png"))
-        
-        
-        pre_im_visible = imread(prev_path_rgb)
-        
-        #print(im_visible.shape,im_depth.shape)
+        im_depth = imread(file_path.replace("RGB", "Depth").replace("jpg", "png"))
 
-        #next_im_visible = imread(next_path_rgb)  # BGR
-        #next_im_infrared = imread(next_path_t, cv2.IMREAD_GRAYSCALE)
-        
+        pre_im_visible = imread(prev_path_rgb)
+
+        # print(im_visible.shape,im_depth.shape)
+
+        # next_im_visible = imread(next_path_rgb)  # BGR
+        # next_im_infrared = imread(next_path_t, cv2.IMREAD_GRAYSCALE)
 
         if im_visible is None or im_infrared is None:
-                raise FileNotFoundError(f"Image Not Found {file_path}")
+            raise FileNotFoundError(f"Image Not Found {file_path}")
         if im_visible.shape[:2] != im_infrared.shape[:2]:
-                 im_infrared = cv2.resize(im_infrared, (im_visible.shape[1], im_visible.shape[0]))
+            im_infrared = cv2.resize(im_infrared, (im_visible.shape[1], im_visible.shape[0]))
         if im_visible.shape[:2] != im_depth.shape[:2]:
-                 im_depth = cv2.resize(im_depth, (im_visible.shape[1], im_visible.shape[0]))
+            im_depth = cv2.resize(im_depth, (im_visible.shape[1], im_visible.shape[0]))
         if im_visible.shape[:2] != pre_im_visible.shape[:2]:
-                pre_im_visible = cv2.resize(pre_im_visible, (im_visible.shape[1], im_visible.shape[0]))
+            pre_im_visible = cv2.resize(pre_im_visible, (im_visible.shape[1], im_visible.shape[0]))
 
         im_visible, im_infrared = self._resize_images(im_visible, im_infrared)
         im_visible, im_depth = self._resize_images(im_visible, im_depth)
@@ -255,10 +251,9 @@ class BaseDataset(Dataset):
         return im
 
     def _merge_channels(self, im_visible, im_infrared, prev_im_visible, prev_im_infrared):
-       
+
         target_h, target_w = im_visible.shape[:2]
 
-       
         def resize_to_target(img):
             if img.shape[:2] != (target_h, target_w):
                 img = cv2.resize(img, (target_w, target_h), interpolation=cv2.INTER_LINEAR)
@@ -269,7 +264,6 @@ class BaseDataset(Dataset):
         prev_im_visible = resize_to_target(prev_im_visible)
         prev_im_infrared = resize_to_target(prev_im_infrared)
 
-              
         im = np.concatenate([im_visible, im_infrared, prev_im_visible, prev_im_infrared], axis=-1)
         return im
 
@@ -283,39 +277,42 @@ class BaseDataset(Dataset):
 
             if r_vis != 1:  # if sizes are not equal
                 interp = cv2.INTER_LINEAR if (self.augment or r_vis > 1) else cv2.INTER_AREA
-                im_visible = cv2.resize(im_visible, (
-                    min(math.ceil(w_vis * r_vis), self.imgsz), min(math.ceil(h_vis * r_vis), self.imgsz)),
-                                        interpolation=interp)
+                im_visible = cv2.resize(
+                    im_visible,
+                    (min(math.ceil(w_vis * r_vis), self.imgsz), min(math.ceil(h_vis * r_vis), self.imgsz)),
+                    interpolation=interp,
+                )
             if r_inf != 1:  # if sizes are not equal
                 interp = cv2.INTER_LINEAR if (self.augment or r_inf > 1) else cv2.INTER_AREA
-                im_infrared = cv2.resize(im_infrared, (
-                    min(math.ceil(w_inf * r_inf), self.imgsz), min(math.ceil(h_inf * r_inf), self.imgsz)),
-                                         interpolation=interp)
+                im_infrared = cv2.resize(
+                    im_infrared,
+                    (min(math.ceil(w_inf * r_inf), self.imgsz), min(math.ceil(h_inf * r_inf), self.imgsz)),
+                    interpolation=interp,
+                )
         return im_visible, im_infrared
 
     def get_adjacent_frames(self, image_path, window=0):  ##50
-       
+
         import re
+
         dirname = os.path.dirname(image_path)
         filename = os.path.basename(image_path)
         prefix = "frame"
         suffix = ".jpg"
 
-       
-        match = re.search(r'frame(\d+)\.jpg$', filename)
+        match = re.search(r"frame(\d+)\.jpg$", filename)
         if not match:
             return image_path, None
         cur_num = int(match.group(1))
 
-       
-        if not hasattr(self, '_frame_cache'):
+        if not hasattr(self, "_frame_cache"):
             self._frame_cache = {}
         if dirname not in self._frame_cache:
             pattern = os.path.join(dirname, f"{prefix}*{suffix}")
             all_files = glob.glob(pattern)
             numbers = []
             for f in all_files:
-                m = re.search(r'frame(\d+)\.jpg$', os.path.basename(f))
+                m = re.search(r"frame(\d+)\.jpg$", os.path.basename(f))
                 if m:
                     numbers.append(int(m.group(1)))
             numbers.sort()
@@ -326,7 +323,6 @@ class BaseDataset(Dataset):
         if not numbers:
             return image_path, None
 
-     
         lower = cur_num - window
         upper = cur_num + window
         candidates = [n for n in numbers if lower <= n <= upper and n != cur_num]
@@ -336,13 +332,9 @@ class BaseDataset(Dataset):
         else:
             chosen_num = random.choice(candidates)
 
-      
         random_path = os.path.join(dirname, f"{prefix}{chosen_num}{suffix}")
 
-        
         return random_path, None
-    
-    
 
     def load_image(self, i: int, rect_mode: bool = True) -> tuple[np.ndarray, tuple[int, int], tuple[int, int]]:
         """Load an image from dataset index 'i'.
@@ -393,7 +385,7 @@ class BaseDataset(Dataset):
                     if self.cache != "ram":
                         self.ims[j], self.im_hw0[j], self.im_hw[j] = None, None, None
 
-            return im, (h0, w0), im.shape[:2]   #return here
+            return im, (h0, w0), im.shape[:2]  # return here
 
         return self.ims[i], self.im_hw0[i], self.im_hw[i]
 
