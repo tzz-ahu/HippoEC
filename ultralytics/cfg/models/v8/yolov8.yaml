@@ -17,9 +17,9 @@ scales: # model compound scaling constants, i.e. 'model=yolov8n.yaml' will call 
 # YOLOv8.0n backbone
 backbone:
   # [from, repeats, module, args]
-  - [-1, 1, Silence, []]  # 0-P1/2
-  - [0, 1, SilenceChannel, [0,3]]  #RGB
-  - [0, 1, SilenceChannel, [3,6]]  #Thermal
+  - [-1, 1, Silence, []] # 0-P1/2
+  - [0, 1, SilenceChannel, [0, 3]] #RGB
+  - [0, 1, SilenceChannel, [3, 6]] #Thermal
 
   - [-1, 1, Conv, [128, 3, 2]] # 2-P1/2
   - [-1, 1, Conv, [256, 3, 2]] # 3-P2/4
@@ -43,9 +43,9 @@ backbone:
   - [-1, 3, C2f, [2048, True]]
   - [-1, 1, SPPF, [2048, 5]] # 11
 
-  - [[7,17], 1, TransformerFusionBlock, [1024]] # 23
-  - [[9,19], 1, TransformerFusionBlock, [1024]] # 24
-  - [[12,22], 1, TransformerFusionBlock, [1024]] # 25
+  - [[7, 17], 1, TransformerFusionBlock, [1024]] # 23
+  - [[9, 19], 1, TransformerFusionBlock, [1024]] # 24
+  - [[12, 22], 1, TransformerFusionBlock, [1024]] # 25
 # YOLOv8.0n head
 head:
   - [-1, 1, nn.Upsample, [None, 2, "nearest"]]
